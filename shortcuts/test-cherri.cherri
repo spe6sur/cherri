@@ -25,7 +25,7 @@ if @input == "ping" {
 // Run by hand the input is empty. Any other input means a function call the header did not
 // recognise: stop here instead of running the tests again, which would loop forever.
 if @input {
-    output("kopia: {@input}")
+    output("copy: {@input}")
 }
 
 function double(number n): number {
@@ -33,7 +33,7 @@ function double(number n): number {
     output("{doubled}")
 }
 
-@report = "Test Cherri (kompilator aplikacji)\n"
+@report = "Test Cherri (app compiler)\n"
 
 // 0. The function header recognises a call by comparing the input's type with the type of an
 // empty dictionary. v2.4.0 writes that empty dictionary differently from Shortcuts.
@@ -44,18 +44,18 @@ const fullType = typeOf(fullDict)
 @emptyTypeText = "{emptyType}"
 @fullTypeText = "{fullType}"
 if @emptyTypeText == @fullTypeText {
-    @report += "✅ 0. Typ pustego słownika: {@emptyTypeText}\n"
+    @report += "✅ 0. Empty dictionary type: {@emptyTypeText}\n"
 } else {
-    @report += "❌ 0. Typ pustego słownika: '{@emptyTypeText}', pełnego: '{@fullTypeText}'\n"
+    @report += "❌ 0. Empty dictionary type: '{@emptyTypeText}', full: '{@fullTypeText}'\n"
 }
 
 // 1. Functions: the dispatch header and Run Shortcut on itself
 const fromFunction = double(21)
 @functionResult = "{fromFunction}"
 if @functionResult == "42" {
-    @report += "✅ 1. Funkcje: 21 × 2 = 42\n"
+    @report += "✅ 1. Functions: 21 × 2 = 42\n"
 } else {
-    @report += "❌ 1. Funkcje: wynik '{@functionResult}', oczekiwano 42\n"
+    @report += "❌ 1. Functions: got '{@functionResult}', expected 42\n"
 }
 
 // 2. run() by name, written without the WFWorkflow reference
@@ -63,43 +63,43 @@ const ping = text("ping")
 const pong = run("Test Cherri", ping)
 @runResult = "{pong}"
 if @runResult == "pong" {
-    @report += "✅ 2. Uruchomienie skrótu po nazwie\n"
+    @report += "✅ 2. Run Shortcut by name\n"
 } else {
-    @report += "❌ 2. Uruchomienie skrótu po nazwie: wynik '{@runResult}'\n"
+    @report += "❌ 2. Run Shortcut by name: got '{@runResult}'\n"
 }
 
 // 3–5. App intent actions, written without AppIntentDescriptor
 const orientation = getOrientation()
 @orientationText = "{orientation}"
 if @orientationText {
-    @report += "✅ 3. Orientacja (intencja Skrótów): {@orientationText}\n"
+    @report += "✅ 3. Orientation (Shortcuts intent): {@orientationText}\n"
 } else {
-    @report += "❌ 3. Orientacja (intencja Skrótów): brak wyniku\n"
+    @report += "❌ 3. Orientation (Shortcuts intent): no result\n"
 }
 
 const alarms = getAlarms()
 const alarmCount = count(alarms)
-@report += "✅ 4. Alarmy (intencja Zegara): {alarmCount}\n"
+@report += "✅ 4. Alarms (Clock intent): {alarmCount}\n"
 
 const found = searchShortcuts("Test Cherri")
 @foundText = "{found}"
 if @foundText {
-    @report += "✅ 5. Szukanie skrótów (intencja Skrótów): znaleziono\n"
+    @report += "✅ 5. Search Shortcuts (Shortcuts intent): found\n"
 } else {
-    @report += "❌ 5. Szukanie skrótów (intencja Skrótów): nic nie znaleziono\n"
+    @report += "❌ 5. Search Shortcuts (Shortcuts intent): nothing found\n"
 }
 
 // 6. Optional: Do Not Disturb, which changes the Focus for a few seconds
-menu "Sprawdzić też tryb Nie przeszkadzać? Włączy się i wyłączy na kilka sekund." {
-    item "Tak, sprawdź":
+menu "Also test Do Not Disturb? It turns on and off for a few seconds." {
+    item "Yes, test it":
         DNDOn()
         wait(2)
         const focusAfterOn = getFocusMode()
         @focusOn = "{focusAfterOn}"
         if @focusOn {
-            @report += "✅ 6a. DNDOn włączył tryb: {@focusOn}\n"
+            @report += "✅ 6a. DNDOn turned the Focus on: {@focusOn}\n"
         } else {
-            @report += "❌ 6a. DNDOn nie włączył trybu\n"
+            @report += "❌ 6a. DNDOn did not turn the Focus on\n"
         }
 
         DNDOff()
@@ -107,9 +107,9 @@ menu "Sprawdzić też tryb Nie przeszkadzać? Włączy się i wyłączy na kilka
         const focusAfterOff = getFocusMode()
         @focusOff = "{focusAfterOff}"
         if @focusOff {
-            @report += "❌ 6b. DNDOff nie wyłączył trybu ({@focusOff})\n"
+            @report += "❌ 6b. DNDOff did not turn the Focus off ({@focusOff})\n"
         } else {
-            @report += "✅ 6b. DNDOff wyłączył tryb\n"
+            @report += "✅ 6b. DNDOff turned the Focus off\n"
         }
 
         // The focus is off here: toggle turns it on, then setFocusMode turns it off
@@ -119,9 +119,9 @@ menu "Sprawdzić też tryb Nie przeszkadzać? Włączy się i wyłączy na kilka
         const focusAfterToggle = getFocusMode()
         @focusToggle = "{focusAfterToggle}"
         if @focusToggle {
-            @report += "✅ 6c. toggleFocusMode włączył tryb: {@focusToggle}\n"
+            @report += "✅ 6c. toggleFocusMode turned the Focus on: {@focusToggle}\n"
         } else {
-            @report += "❌ 6c. toggleFocusMode nie włączył trybu\n"
+            @report += "❌ 6c. toggleFocusMode did not turn the Focus on\n"
         }
 
         setFocusMode()
@@ -129,13 +129,13 @@ menu "Sprawdzić też tryb Nie przeszkadzać? Włączy się i wyłączy na kilka
         const focusAfterSet = getFocusMode()
         @focusSet = "{focusAfterSet}"
         if @focusSet {
-            @report += "❌ 6d. setFocusMode nie wyłączył trybu ({@focusSet}): wyłącz Nie przeszkadzać ręcznie\n"
+            @report += "❌ 6d. setFocusMode did not turn the Focus off ({@focusSet}): turn Do Not Disturb off by hand\n"
         } else {
-            @report += "✅ 6d. setFocusMode wyłączył tryb\n"
+            @report += "✅ 6d. setFocusMode turned the Focus off\n"
         }
-    item "Pomiń":
-        @report += "⏭ 6. Tryb Nie przeszkadzać pominięty\n"
+    item "Skip":
+        @report += "⏭ 6. Do Not Disturb skipped\n"
 }
 
 setClipboard(@report)
-show("{@report}\n(Raport skopiowany do schowka)")
+show("{@report}\n(Report copied to the clipboard)")
