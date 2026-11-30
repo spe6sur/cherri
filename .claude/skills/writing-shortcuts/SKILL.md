@@ -76,7 +76,7 @@ Established by compiling probes with the v2.4.0 binary, diffing against main, an
 - `splitText(x, "")` writes a custom empty separator instead of Every Character.
 - Menu item labels that contain variables are written in v2.4.0's older title format. Keep labels static, or test the menu on the device.
 
-**Suspect on the device (untested): structures main later changed to match Shortcuts**
+**Suspect on the device: structures main later changed to match Shortcuts** (the Shortcuts editor on iOS 27.2 recognised getOrientation, getAlarms ("Find Alarms"), searchShortcuts and run("Test Cherri", …) with the shortcut selected; runtime results from `shortcuts/test-cherri.cherri` pending)
 - App intent actions are written without `AppIntentDescriptor`: addWeatherLocation appendNote createAlarm createShortcutLink deleteAlarm findConversation findMessage generateImage getAlarms getMultitaskingMode getOrientation magnifierDescribe magnifierPointAndSpeak magnifierReader makeShortcut openNote openShortcut removeWeatherLocation searchShortcuts setStageManagerMultitasking setWindowedMultitasking showControlCenter toggleAlarm transcribeText turnOffAlarm turnOnAlarm. Before relying on one, have the user run a one-action test Shortcut.
 - `run("Other", x)` is written with only `WFWorkflowName`, without the `WFWorkflow` reference main writes. Test once on the device before building on it. Functions (`runSelf`) are written fully in both.
 - Neither compiler can add these missing keys from source: nested dictionaries in `rawAction` parameters and in `action` bodies always become a Dictionary parameter value (`WFDictionaryFieldValue`), never a plain plist dictionary.
@@ -182,7 +182,7 @@ Established by compiling probes with the v2.4.0 binary, diffing against main, an
 - `rawAction("is.workflow.actions.x", {"Key": "value", "Var": "${@var}"})`; `"${@v}"` passes a variable as a whole value (for parameters that accept only a variable), `"text {@v}"` is interpolated text. Output can be captured: `const r = rawAction(…)`.
 - Reusable: `action 'identifier' name(type arg: 'PlistKey', …): outType { "FixedKey": value }`. Use `enum` for fixed values, `#Enum` for quantity units. App intents: `app Name 'bundle.id' { 'IntentName' }` then `action #Name.IntentName name(…)`.
 - **Compiler bug (main and v2.4.0):** the line right after an `action` definition without a `{ }` body is silently dropped (verified: an `alert` after it vanished from the plist). Always leave a blank line after an action definition.
-- **Suspected compiler bug (main and v2.4.0):** `DNDOn()`, `DNDOff()` and `toggleDND()` write `FocusModes` as a Dictionary parameter value, while `setFocusMode()`/`toggleFocusMode()` (Go-defined) write the plain `{DisplayString, Identifier}` dictionary Shortcuts uses. Prefer `setFocusMode("Do Not Disturb")` and `toggleFocusMode()`; test `DNDOff()` on the device before relying on it.
+- **Focus actions (seen in the Shortcuts editor on iOS 27.2, 2026-11-30):** `DNDOn()` shows as "Turn Do Not Disturb On until Turned Off" and `DNDOff()` as "Turn Do Not Disturb Off", so their `FocusModes` written as a Dictionary parameter value is decoded fine. `setFocusMode()` writes no `Enabled` key and Shortcuts shows it as **"Turn Do Not Disturb Off"**: despite its doc it turns the Focus off, and its `until` arguments do not make it turn on. To turn a Focus on use `DNDOn()` (Do Not Disturb only) or `toggleFocusMode()`. Runtime confirmation: `shortcuts/test-cherri.cherri` test 6.
 
 ## Runtime gotchas (Shortcuts behavior)
 

@@ -92,24 +92,26 @@ menu "Sprawdzić też tryb Nie przeszkadzać? Włączy się i wyłączy na kilka
             @report += "✅ 6b. DNDOff wyłączył tryb\n"
         }
 
-        setFocusMode()
-        wait(2)
-        const focusAfterSet = getFocusMode()
-        @focusSet = "{focusAfterSet}"
-        if @focusSet {
-            @report += "✅ 6c. setFocusMode włączył tryb: {@focusSet}\n"
-        } else {
-            @report += "❌ 6c. setFocusMode nie włączył trybu\n"
-        }
-
+        // The focus is off here: toggle turns it on, then setFocusMode turns it off
+        // (Shortcuts shows setFocusMode() as "Turn Do Not Disturb Off").
         toggleFocusMode()
         wait(2)
         const focusAfterToggle = getFocusMode()
         @focusToggle = "{focusAfterToggle}"
         if @focusToggle {
-            @report += "❌ 6d. toggleFocusMode nie wyłączył trybu: wyłącz Nie przeszkadzać ręcznie\n"
+            @report += "✅ 6c. toggleFocusMode włączył tryb: {@focusToggle}\n"
         } else {
-            @report += "✅ 6d. toggleFocusMode wyłączył tryb\n"
+            @report += "❌ 6c. toggleFocusMode nie włączył trybu\n"
+        }
+
+        setFocusMode()
+        wait(2)
+        const focusAfterSet = getFocusMode()
+        @focusSet = "{focusAfterSet}"
+        if @focusSet {
+            @report += "❌ 6d. setFocusMode nie wyłączył trybu ({@focusSet}): wyłącz Nie przeszkadzać ręcznie\n"
+        } else {
+            @report += "✅ 6d. setFocusMode wyłączył tryb\n"
         }
     item "Pomiń":
         @report += "⏭ 6. Tryb Nie przeszkadzać pominięty\n"
