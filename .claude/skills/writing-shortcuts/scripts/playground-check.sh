@@ -1,18 +1,20 @@
 #!/usr/bin/env bash
-# Compile a .cherri file with this repo's compiler and with the release compiler that
-# playground.cherrilang.org runs, then diff the two plists action by action.
+# Compile a .cherri file with this repo's compiler and with the older compiler the user's
+# tool runs (the Cherri Shortcuts iOS app or playground.cherrilang.org), then diff the two
+# plists action by action.
 #
 # Usage: bash .claude/skills/writing-shortcuts/scripts/playground-check.sh shortcuts/name.cherri
 #
-# PLAYGROUND_TAG  release tag the playground runs (default v2.4.0)
-# CHERRI_CACHE    where the release compiler is cloned and built (default ~/.cache/cherri-playground)
+# TARGET_REF      tag or full 40-character commit hash of electrikmilk/cherri the user's tool
+#                 runs (default v2.4.0)
+# CHERRI_CACHE    where that compiler is fetched and built (default ~/.cache/cherri-playground)
 #
 # Exit status is non-zero when either compiler fails. A plist diff is printed for review, not treated as failure:
 # some differences are known to be harmless format changes (see SKILL.md).
 set -euo pipefail
 
 if [ $# -ne 1 ] || [ ! -f "$1" ]; then
-    sed -n '2,10p' "$0"
+    sed -n '2,11p' "$0"
     exit 2
 fi
 
@@ -21,15 +23,18 @@ source_dir=$(dirname "$source_file")
 source_name=$(basename "$source_file")
 repo=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 dump="$repo/.claude/skills/writing-shortcuts/scripts/dump-plist.py"
-tag=${PLAYGROUND_TAG:-v2.4.0}
+tag=${TARGET_REF:-${PLAYGROUND_TAG:-v2.4.0}}
 cache=${CHERRI_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/cherri-playground}
 release_bin="$cache/cherri-$tag"
 
 if [ ! -x "$release_bin" ]; then
-    echo "Building the $tag compiler the playground runs..." >&2
+    echo "Building the $tag compiler..." >&2
     mkdir -p "$cache"
     rm -rf "$cache/src-$tag"
-    git clone --quiet --depth 1 --branch "$tag" https://github.com/electrikmilk/cherri.git "$cache/src-$tag" 2>/dev/null
+    # Fetching by ref works for tags and for commit hashes alike.
+    git init --quiet "$cache/src-$tag"
+    git -C "$cache/src-$tag" fetch --quiet --depth 1 https://github.com/electrikmilk/cherri.git "$tag"
+    git -C "$cache/src-$tag" checkout --quiet FETCH_HEAD
     (cd "$cache/src-$tag" && go build -o "$release_bin" .)
 fi
 
@@ -63,13 +68,13 @@ compile() {
 }
 
 compile main "$work/cherri-main"
-compile "playground-$tag" "$release_bin"
+compile "target-$tag" "$release_bin"
 
-if [ -f "$work/main.txt" ] && [ -f "$work/playground-$tag.txt" ]; then
-    if diff -u "$work/main.txt" "$work/playground-$tag.txt" >"$work/diff.txt"; then
+if [ -f "$work/main.txt" ] && [ -f "$work/target-$tag.txt" ]; then
+    if diff -u "$work/main.txt" "$work/target-$tag.txt" >"$work/diff.txt"; then
         echo "== plists are identical (UUIDs and client version aside)" >&2
     else
-        echo "== plist differences (- main, + playground $tag):" >&2
+        echo "== plist differences (- main, + target $tag):" >&2
         cat "$work/diff.txt"
     fi
 fi

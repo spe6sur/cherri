@@ -1,6 +1,6 @@
 ---
 name: writing-shortcuts
-description: Use when writing, reviewing or debugging a Cherri (.cherri) program that the user will run as a Shortcut on their iPhone (iPhone 17 Pro, iOS 27.2, compiled and signed in the Cherri playground), as opposed to changing the compiler itself. Holds the playground (v2.4.0) compatibility rules, verified syntax rules, runtime gotchas, cost model, action index, iOS 26/27 coverage gaps, iPhone run surfaces and the write, dual-compile, hand over and device-test loop.
+description: Use when writing, reviewing or debugging a Cherri (.cherri) program that the user will run as a Shortcut on their iPhone (iPhone 17 Pro, iOS 27.2, compiled in the Cherri Shortcuts iOS app and signed on its server), as opposed to changing the compiler itself. Holds the playground (v2.4.0) compatibility rules, verified syntax rules, runtime gotchas, cost model, action index, iOS 26/27 coverage gaps, iPhone run surfaces and the write, dual-compile, hand over and device-test loop.
 ---
 
 # Writing Shortcuts in Cherri for iPhone
@@ -9,23 +9,42 @@ Everything marked **verified** was compiled with this repo at commit `79fa95a` (
 
 ## The user's setup
 
-iPhone 17 Pro on **iOS 27.2**, **no Mac**. Shortcuts are compiled and signed in **https://playground.cherrilang.org** (Safari): the user pastes the source, the server compiles it with the **v2.4.0 release compiler** (not this repo's main) and signs it with HubSign, then offers a download link and QR code. Everything written for this user must therefore compile *correctly* under v2.4.0. Read "Playground compatibility" below before writing anything. Do not add `#define version` (v2.4.0 targets iOS 27.0, fine for 27.2).
+iPhone 17 Pro on **iOS 27.2**, **no Mac**. The user compiles in the **Cherri Shortcuts** iOS app (unofficial, by Stefan Hottel, App Store id6823830776, v1.0.5 of 2026-11-22). It compiles **on the device with a bundled Cherri compiler of unstated version** (app 1.0 shipped 2026-10-28, so anything from v2.3.0 to main of about 2026-11-21 is possible), and Export signs on the developer's Mac server with Apple's own `shortcuts sign` (so a successful export means Shortcuts accepted the plist structure). The app's source is not public (github.com/dastefster/cherricuts holds only its website).
+
+Until the bundled version is identified with the probes below, write for the **v2.4.0 rules** in "Playground compatibility": every later version accepts that subset (main is checked by the same script). Do not add `#define version` (v2.4.0 targets iOS 27.0, main 27.2; both fine for 27.2).
+
+**Identifying the app's compiler.** Ask the user to compile each snippet separately in the app (compile only, no export needed) and report OK or the error text, and whether the app's Settings/About shows a Cherri version:
+
+| # | Snippet | If it compiles |
+|---|---|---|
+| 1 | `alert("test")` | baseline |
+| 2 | `const b = getBatteryLevel()` + `show("{b}")` with no include | the app injects standard includes; explicit `#include 'actions/…'` then fails with "already been included", so leave them out |
+| 3 | `#include 'actions/device'` + the same two lines | explicit includes needed (the playground behaves like this) |
+| 4 | `#include 'actions/storage'` + `storeValue("k", "v")` | ≥ v2.4.0 (2026-11-05); fails on v2.3.0, which also lacks askModel and `#trigger` |
+| 5 | `#trigger charger connect` + `alert("x")` | ≥ 2026-11-08 (`e727952`) |
+| 6 | `@l = list("a")` + `const c = count(@l) + 1` + `show("{c}")` | ≥ 2026-11-17 (`1cf6755`): `<` in joined conditions and compound assignment fixed |
+| 7 | `@l = list("b")` + `addListItem(@l, "c")` | ≥ 2026-11-18 (`e00f25c`): `else if` and key reads on constants fixed, iOS 27 actions present |
+| 8 | `#trigger duo open` + `alert("x")` | ≥ 2026-11-21 (`4a71938`) |
+
+Then set `TARGET_REF` for `playground-check.sh` to the matching tag or full commit hash (`git rev-parse <short>`; history is in this repo after `git fetch --shallow-since=2026-11-01 origin main`), record the result here, and relax the compatibility rules that version no longer needs.
+
+The playground (https://playground.cherrilang.org) is the fallback: server-side compile with exactly v2.4.0, signed with HubSign, explicit includes required.
 
 ## The loop for every Shortcut
 
-1. **Write** the program in `shortcuts/<name>.cherri`, as a single self-contained file with explicit `#include 'actions/…'` lines (the playground needs them; pasting one file is easiest on a phone). `.gitignore` ignores `*.cherri` outside `actions/` and `tests/`; the `!/shortcuts/**/*.cherri` exception keeps user Shortcuts committable.
-2. **Dual-compile and diff** (builds v2.4.0 once into `~/.cache/cherri-playground`, about 10 s the first time):
+1. **Write** the program in `shortcuts/<name>.cherri`, as a single self-contained file (pasting one file is easiest on a phone). Include lines follow probe 2/3 above; until known, use explicit `#include 'actions/…'` lines. `.gitignore` ignores `*.cherri` outside `actions/` and `tests/`; the `!/shortcuts/**/*.cherri` exception keeps user Shortcuts committable.
+2. **Dual-compile and diff** against the user's compiler (`TARGET_REF`, default v2.4.0; built once into `~/.cache/cherri-playground`, about 10 s):
    ```bash
    bash .claude/skills/writing-shortcuts/scripts/playground-check.sh shortcuts/name.cherri
    ```
-   The main compiler validates more (key names, unclosed blocks, types); v2.4.0 is what the playground runs. Both must compile, and every line of the plist diff must be in the "harmless" list below. Anything else is a v2.4.0 bug to code around.
+   The main compiler validates more (key names, unclosed blocks, types); the target is what the user's tool runs. Both must compile, and every line of the plist diff must be in the "harmless" list below. Anything else is a v2.4.0 bug to code around.
 3. **Inspect** the main plist with `--debug` when the structure matters (filename must be the first argument):
    ```bash
    go run . shortcuts/name.cherri --skip-sign -d
    python3 -I .claude/skills/writing-shortcuts/scripts/dump-plist.py "Name.plist"
    ```
    Read every action in the dump. Check: action count, that no `nothing`/`setvariable` is unexpected, magic variable names (`CustomOutputName` = the `const` name), `WFWorkflowTypes`, input classes, no-input behavior. `-d` also writes `name_processed.cherri` (source after includes and the function header). Delete the `.plist`, `_processed.cherri` and `_unsigned.shortcut` outputs afterwards; they are gitignored anyway.
-4. **Hand over**: commit and push the file, and give the user the full source in a single code block to copy. In the playground they paste it, tap compile, then sign, then open the download link (or scan the QR code) and import.
+4. **Hand over**: commit and push the file, and give the user the full source in a single code block to copy. In Cherri Shortcuts they paste it, compile, then Export (signs on the server and opens the share sheet to add it to Shortcuts). In the playground: paste, compile, sign, open the link or QR code.
 5. **Device test** using the assertion pattern from `CLAUDE.md` (`alert("❌ FAIL: …")` on mismatch, `show("✅ All tests passed")` at the end). Ask the user for the result, a screenshot of any error, or an iCloud link to the imported Shortcut (then `--import` it to see exactly what Shortcuts stored).
 
 Other signing routes, for reference: on macOS `cherri name.cherri` signs natively (`-s=anyone` for anyone-mode, `--open` imports); on Linux `--hubsign --routinehub-api-key=KEY` (never commit or echo the key) or `--signing-server=URL` (scaxyz/shortcut-signing-server, which itself needs macOS). libshortcutsign/shortcut-sign signs on Linux only with keys dumped from a jailbroken device or AMFI-disabled Mac. iOS imports only signed Shortcuts.
@@ -45,7 +64,7 @@ To get the exact plist of an action Cherri lacks, or to check what Shortcuts its
 
 ## Playground compatibility (v2.4.0)
 
-Established by compiling probes with the v2.4.0 binary, diffing against main, and confirming against the live playground (it rejects `#trigger charger` and action calls in expressions with v2.4.0's exact messages). The rest of this file describes main; for this user, these rules win.
+Established by compiling probes with the v2.4.0 binary, diffing against main, and confirming against the live playground (it rejects `#trigger charger` and action calls in expressions with v2.4.0's exact messages). The rest of this file describes main; for this user, these rules win until the app's compiler is identified as newer.
 
 **Silent miscompiles: compile without any error, but the Shortcut is wrong**
 - `else if` → the second If is never closed and everything after the chain runs inside it. Write `} else {` + nested `if … { }` + `}`.
