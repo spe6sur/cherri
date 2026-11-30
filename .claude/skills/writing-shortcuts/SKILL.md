@@ -1,28 +1,34 @@
 ---
 name: writing-shortcuts
-description: Use when writing, reviewing or debugging a Cherri (.cherri) program that the user will run as a Shortcut on their iPhone (iPhone 17 Pro, iOS 26/27), as opposed to changing the compiler itself. Holds the verified syntax rules, runtime gotchas, cost model, action index, iOS 26/27 coverage gaps, iPhone run surfaces and the compile, inspect, sign and deliver loop.
+description: Use when writing, reviewing or debugging a Cherri (.cherri) program that the user will run as a Shortcut on their iPhone (iPhone 17 Pro, iOS 27.2, compiled and signed in the Cherri playground), as opposed to changing the compiler itself. Holds the playground (v2.4.0) compatibility rules, verified syntax rules, runtime gotchas, cost model, action index, iOS 26/27 coverage gaps, iPhone run surfaces and the write, dual-compile, hand over and device-test loop.
 ---
 
 # Writing Shortcuts in Cherri for iPhone
 
-Everything marked **verified** was compiled with this repo at commit `79fa95a` (v2.4.0, identical to upstream `electrikmilk/cherri` main on 2026-11-30) and the plist inspected. Runtime behavior on the device still needs the user to run the Shortcut. The language docs are at `~/cherrilang.org/language/` if cloned, else https://cherrilang.org/language/. Where they disagree with this file, this file reflects the current compiler (the site lags in places, listed under "Docs that are out of date").
+Everything marked **verified** was compiled with this repo at commit `79fa95a` (upstream `electrikmilk/cherri` main on 2026-11-30; `version.go` still says v2.4.0, but main is 249 commits past the v2.4.0 release tag) and the plist inspected. Runtime behavior on the device still needs the user to run the Shortcut. The language docs are at `~/cherrilang.org/language/` if cloned, else https://cherrilang.org/language/. Where they disagree with this file, this file reflects the current compiler (the site lags in places, listed under "Docs that are out of date").
+
+## The user's setup
+
+iPhone 17 Pro on **iOS 27.2**, **no Mac**. Shortcuts are compiled and signed in **https://playground.cherrilang.org** (Safari): the user pastes the source, the server compiles it with the **v2.4.0 release compiler** (not this repo's main) and signs it with HubSign, then offers a download link and QR code. Everything written for this user must therefore compile *correctly* under v2.4.0. Read "Playground compatibility" below before writing anything. Do not add `#define version` (v2.4.0 targets iOS 27.0, fine for 27.2).
 
 ## The loop for every Shortcut
 
-1. **Write** the program in `shortcuts/<name>.cherri`. `.gitignore` ignores `*.cherri` outside `actions/` and `tests/`; the `!/shortcuts/**/*.cherri` exception keeps user Shortcuts committable.
-2. **Compile with `--debug`** (filename must be the first argument):
+1. **Write** the program in `shortcuts/<name>.cherri`, as a single self-contained file with explicit `#include 'actions/…'` lines (the playground needs them; pasting one file is easiest on a phone). `.gitignore` ignores `*.cherri` outside `actions/` and `tests/`; the `!/shortcuts/**/*.cherri` exception keeps user Shortcuts committable.
+2. **Dual-compile and diff** (builds v2.4.0 once into `~/.cache/cherri-playground`, about 10 s the first time):
+   ```bash
+   bash .claude/skills/writing-shortcuts/scripts/playground-check.sh shortcuts/name.cherri
+   ```
+   The main compiler validates more (key names, unclosed blocks, types); v2.4.0 is what the playground runs. Both must compile, and every line of the plist diff must be in the "harmless" list below. Anything else is a v2.4.0 bug to code around.
+3. **Inspect** the main plist with `--debug` when the structure matters (filename must be the first argument):
    ```bash
    go run . shortcuts/name.cherri --skip-sign -d
    python3 -I .claude/skills/writing-shortcuts/scripts/dump-plist.py "Name.plist"
    ```
    Read every action in the dump. Check: action count, that no `nothing`/`setvariable` is unexpected, magic variable names (`CustomOutputName` = the `const` name), `WFWorkflowTypes`, input classes, no-input behavior. `-d` also writes `name_processed.cherri` (source after includes and the function header). Delete the `.plist`, `_processed.cherri` and `_unsigned.shortcut` outputs afterwards; they are gitignored anyway.
-3. **Sign.** iOS imports only signed Shortcuts. Unsigned output from Linux cannot be opened on the iPhone.
-   - macOS signed into iCloud: `cherri name.cherri` signs natively (`-s=anyone` for "anyone" mode, default is contacts). `--open` imports it.
-   - Linux: `--hubsign --routinehub-api-key=KEY` (RoutineHub HubSign; never commit or echo the key) or `--signing-server=URL` (a server running scaxyz/shortcut-signing-server, which itself needs macOS).
-   - No Mac and no key: the user pastes the source into https://playground.cherrilang.org in Safari and exports a signed file (the playground signs via HubSign per the README/FAQ). Its compiler version may lag this repo, so prefer only actions that exist in the release it runs, and inline everything (no local `#include` of user files).
-   - libshortcutsign/shortcut-sign (0xilis) signs on Linux only with an Apple ID private key and auth data dumped from a jailbroken device or AMFI-disabled Mac. Not a practical route.
-4. **Deliver**: AirDrop/iCloud Drive/Files, then tap the file. Contact-signed files import for people in the signer's contacts; use `-s=anyone` when signing on macOS for general sharing.
-5. **Device test** using the assertion pattern from `CLAUDE.md` (`alert("❌ FAIL: …")` on mismatch, `show("✅ All tests passed")` at the end). Ask the user for the result, a screenshot of any error, or an iCloud link to the imported Shortcut.
+4. **Hand over**: commit and push the file, and give the user the full source in a single code block to copy. In the playground they paste it, tap compile, then sign, then open the download link (or scan the QR code) and import.
+5. **Device test** using the assertion pattern from `CLAUDE.md` (`alert("❌ FAIL: …")` on mismatch, `show("✅ All tests passed")` at the end). Ask the user for the result, a screenshot of any error, or an iCloud link to the imported Shortcut (then `--import` it to see exactly what Shortcuts stored).
+
+Other signing routes, for reference: on macOS `cherri name.cherri` signs natively (`-s=anyone` for anyone-mode, `--open` imports); on Linux `--hubsign --routinehub-api-key=KEY` (never commit or echo the key) or `--signing-server=URL` (scaxyz/shortcut-signing-server, which itself needs macOS). libshortcutsign/shortcut-sign signs on Linux only with keys dumped from a jailbroken device or AMFI-disabled Mac. iOS imports only signed Shortcuts.
 
 `TestCherriNoSign` only proves the compiler does not crash. Signing proves Shortcuts accepts the plist structure. Only running it on the iPhone proves behavior.
 
@@ -36,6 +42,49 @@ go run . --refs=https://www.icloud.com/shortcuts/<id>        # #ref lines for de
 ```
 
 To get the exact plist of an action Cherri lacks, or to check what Shortcuts itself produces: ask the user to build a tiny Shortcut with just that action on the iPhone, share it (Share → Copy iCloud Link), then `--import` it. The decompiled `rawAction` shows the exact identifier and parameter keys. This is the source of truth; never guess parameter keys for a Shortcut the user will rely on.
+
+## Playground compatibility (v2.4.0)
+
+Established by compiling probes with the v2.4.0 binary, diffing against main, and confirming against the live playground (it rejects `#trigger charger` and action calls in expressions with v2.4.0's exact messages). The rest of this file describes main; for this user, these rules win.
+
+**Silent miscompiles: compile without any error, but the Shortcut is wrong**
+- `else if` → the second If is never closed and everything after the chain runs inside it. Write `} else {` + nested `if … { }` + `}`.
+- `<` as one of several conditions joined by `&&`/`||` loses its condition code. Use `<=` with an adjusted bound (`@n <= 9`), `<>` between, `>`/`>=` on the other variable, or nested ifs. A lone `<` condition is fine.
+- `const r = rawAction(…)` / `@r = rawAction(…)` writes the identifier `is.workflow.actions.rawaction`. Never capture a rawAction; declare an `action` with an output type instead.
+- Compound assignment with a variable, constant or expression on the right (`@n += @a`, `@n += k`, `@n -= 1 + 1`) becomes a plain assignment (`@n = @a`) or a reference to an action that does not exist. Write `const s = @n + @a` then `@n = s`. Literals (`@n += 1`, `@t += "x"`) and array appends (`@arr += @v`) are fine.
+- A key read on a **constant** used as a whole value (`@b = parsed['k']`, `number(cur['k'])`, any argument) is written as a property read (`WFPropertyVariableAggrandizement`), which is empty at runtime. Use `const v = getValue(cur, "k")`. Key reads on `@variables` and inside text (`"{parsed['k']}"`) are correct.
+- `@d = {}` becomes an empty variable instead of an empty dictionary. Declare `@d: dictionary`.
+- `splitText(x, "")` writes a custom empty separator instead of Every Character.
+- Menu item labels that contain variables are written in v2.4.0's older title format. Keep labels static, or test the menu on the device.
+
+**Suspect on the device (untested): structures main later changed to match Shortcuts**
+- App intent actions are written without `AppIntentDescriptor`: addWeatherLocation appendNote createAlarm createShortcutLink deleteAlarm findConversation findMessage generateImage getAlarms getMultitaskingMode getOrientation magnifierDescribe magnifierPointAndSpeak magnifierReader makeShortcut openNote openShortcut removeWeatherLocation searchShortcuts setStageManagerMultitasking setWindowedMultitasking showControlCenter toggleAlarm transcribeText turnOffAlarm turnOnAlarm. Before relying on one, have the user run a one-action test Shortcut.
+- `run("Other", x)` is written with only `WFWorkflowName`, without the `WFWorkflow` reference main writes. Test once on the device before building on it. Functions (`runSelf`) are written fully in both.
+- Neither compiler can add these missing keys from source: nested dictionaries in `rawAction` parameters and in `action` bodies always become a Dictionary parameter value (`WFDictionaryFieldValue`), never a plain plist dictionary.
+
+**Compile errors or panics that only happen in v2.4.0**
+- An action call as an argument (`uppercase(text("x"))`) panics; as an expression operand (`count(@l) + 1`) it errors; an expression as an argument (`number(@b + 1)`) errors. Assign to a `const` first, then pass the const.
+- Bare variables in dictionary or array literals are JSON errors. Write `"{@x}"` / `"{c}"` (the value becomes text).
+- `splitText(x)` / `joinText(l)` without the separator or glue panic. Always pass it, e.g. `"\n"` (the "same as default" warning is harmless).
+- Code right after `*/` on the same line loses its first character. Use `//` comments or end the line after `*/`.
+- `list(…)` has no output type, so `if @l contains "a"` fails with "Invalid type ''". Compare text instead (`@all = "{@l}"` then `if @all contains "a"`) or build an `@arr: array`.
+- Loop variables as bare values (`number(i)`, `@x = i`) are "Unknown reference" errors in v2.4.0, while main forbids `@i`. The form valid in both: use them only inside text (`"{i}"`); for a value use `RepeatIndex` / `RepeatItem` (these name the outermost loop) or `@s = "{i}"` then `number(@s)`.
+- Coercions and key reads are type-checked as the original value: `text(@n.text)` and `text(dict['k'])` error. Interpolate instead: `"{@n}"`, `"{dict['k']}"`.
+- A mutable variable assigned from another variable, a coercion or an untyped action has no usable type: `@copy = @count`, `@count = prev.number` or `@count = someConst` then `if @count >= 100` errors (in main too for the last two). Declare first, then assign a typed const: `@count: number`, `const n = number(prev)`, `@count = n`.
+- `rawAction(id, {})` and `rawAction(id, nil)` panic. Pass at least one parameter.
+- `contactDetail` has no `'Notes'`.
+
+**Actions missing in v2.4.0** (compile error "does not exist"): addListItem prependListItem insertListItem dictionary getSelectedText getCurrentApp getVisibleApps homeLocation workLocation getTravelTime getEthernetDetail getCurrentVPN findVPNs setRingtoneVolume setAlarmVolume setAlertVolume scanCode scanCodeInImage filterNotes appendNoteSection prependNoteSection getDropboxFile selectDropboxFile appendDropboxFile prependDropboxFile favoritePhotos unfavoritePhotos hidePhotos unhidePhotos enhancePhotos unenhancePhotos openPhoto findAlbums deleteAlbums makeRemindersGroup makeRemindersSection deleteRemindersGroups deleteRemindersSections openAlarm openClockTab pauseTimer resumeTimer cancelTimer getCurrentTimerDetail toggleSleepAlarm startStopwatch stopStopwatch lapStopwatch resetStopwatch addWorldClock removeWorldClock getCityTime. Also missing: the `CurrentApp` global and dictionary defaults for `#question`. Use a verified `action` definition in the file if one of these is needed (see "Gaps").
+
+**Different signatures in v2.4.0**: `prompt(prompt, inputType, defaultValue, text ?multiline)` (leave multiline out), `base64Encode(input)` (no line break mode), `createAlarm(name, time, allowsSnooze, repeatWeekdays)` (no open), `getName`/`list` without a declared output type.
+
+**Automation triggers in v2.4.0**: `charging connect|disconnect|both` (not `charger`), `bluetooth`, `wifi`, `stageManager`, `display`, `screenshot`, `battery N` (exact level only, no `>`/`<`). No keyboard, carplay, airplaneMode, lowPowerMode or duo.
+
+**What only main catches** (another reason to compile with both): invalid property keys such as `Device['Model']`, unclosed blocks at the end of the file, coercion type errors.
+
+**Harmless diff lines** (older serialization that the released compiler has always written; main changed them to match Shortcuts exactly, not to fix failures): the function header's `ExtensionInput` carrying `"VariableName": "ShortcutInput"`; an empty dictionary written as `{}`; dictionary items without `WFItemType`; `appendvariable` with an extra `OutputUUID`; static menu items as `{"WFValue": "A"}` with `WFMenuItemAttributedTitle`; `flashlight` with `"state": 1.0`; `WFMathOperand` as a string. Any other difference is suspect.
+
+**If the playground is upgraded**: `#trigger charger connect` stops failing there. Probe it by loading `https://playground.cherrilang.org/` with a cookie jar, then POST JSON `{"active_file": {"id": "file-1", "name": "probe.cherri", "content": "…"}, "files": []}` to `/compile` with headers `X-XSRF-TOKEN` (the URL-decoded `XSRF-TOKEN` cookie), `Accept: application/json` and `X-Requested-With: XMLHttpRequest`. The response is `{"status": "success", "file": …}` or `{"status": "output", "error": true, "output": "<compiler message>"}`. Then rerun the check with `PLAYGROUND_TAG=<new tag>` and update this section.
 
 ## Header definitions (verified)
 
@@ -52,7 +101,7 @@ To get the exact plist of an action Cherri lacks, or to check what Shortcuts its
 ```
 
 - Without `#define from`, the Shortcut is shown on Apple Watch and in Search (`Watch`, `WFWorkflowTypeShowInSearch`). Defining `from` replaces that set, so list `watch`/`search` explicitly if still wanted.
-- Default target is iOS 27.2 (`WFWorkflowClientVersion 5114.0.8.3`). iPhone 17 Pro shipped with iOS 26 and runs iOS 27.x now. Ask which version the user's phone runs; use `#define version 26` if it is not on 27, which turns every v27 action and `else if` into compile errors instead of a broken import.
+- Default target is iOS 27.2 in main (`WFWorkflowClientVersion 5114.0.8.3`) and 27.0 in v2.4.0 (`5037.0.17`). The user's phone runs 27.2, so leave `#define version` out. For a phone on iOS 26, `#define version 26` turns every v27 action and `else if` into compile errors instead of a broken import.
 
 ## Language rules that matter (verified)
 
@@ -60,7 +109,8 @@ To get the exact plist of an action Cherri lacks, or to check what Shortcuts its
 - `const x = …` is a magic variable: 1 action, named `x` in the Shortcuts editor. `@x = …` adds a Set Variable (literal: 2 actions). Use `const` unless the value is reassigned or appended to.
 - Declarations are not free: `@t: text`, `@n: number`, `@b: bool`, `@d: dictionary` each emit 2 actions (default value + Set Variable); `@a: array`, `@x`, `@x = nil` emit `nothing` + an empty Set Variable.
 - Mutable variables need `@` everywhere, including inside text: `"{@name}"`. Constants, loop variables and globals do not: `"{name}"`, `"{i}"`, `"{ShortcutInput}"`.
-- **Loop variables are constants.** `repeat i for 5 { … "{i}" … }`, `for item in @list { … item … }`. Writing `{@i}` is an error ("Repeat item 'i' is constant"). Each loop emits a Set Variable for its variable every iteration.
+- **Loop variables are constants.** `repeat i for 5 { … "{i}" … }`, `for item in @list { … item … }`. Writing `{@i}` is an error in main ("Repeat item 'i' is constant"); v2.4.0 accepts both, so always write `{i}`. Each loop emits a Set Variable for its variable every iteration.
+- Parameters typed `variable` (e.g. the input of `run`, `quicklook`, `share`) reject text literals ("Invalid value of text for variable argument"). Pass a const: `const t = text("x")` then `run("Name", t)`.
 - Raw text `'…'` has no interpolation (use it for regex). Text `"…"` interpolates `{…}` and `\n \t \" \\`.
 - Dictionary/array literals are JSON. Bare variables inside them become references (`{"a": @x, "b": someConst}`), as do action calls (`{"t": text("x")}`). Raw text is not allowed inside them.
 - A key read cannot be a constant: `const v = dict['k']` → "Type variable values cannot be constants". Use `const v = getValue(dict, "k")`, `@v = dict['k']`, or `const n = number(dict['k'])`.
@@ -75,7 +125,7 @@ To get the exact plist of an action Cherri lacks, or to check what Shortcuts its
 **Conditions**
 - `== != > >= < <= contains !contains beginsWith endsWith <> (between: if @n <> 1 10) isToday`, has value `if @x`, no value `if !@x`.
 - `&&` or `||` (not mixed) compile to one native If with multiple conditions.
-- `else if` compiles to iOS 27's native "Otherwise If" (one End If). It is a compile error with `#define version` below 27; nest `if` inside `else` there.
+- `else if` compiles to iOS 27's native "Otherwise If" (one End If) in main only. It is a compile error with `#define version` below 27, and **silently broken on the playground** (see Playground compatibility); nest `if` inside `else` there.
 - The left operand must be a variable/const/global or an expression, never a literal (`if 5 == 5` panics). Its type must be text, number, bool, date or an action with a declared type.
 - Action outputs without a declared type (`: text` etc.) have type `''` and cannot be compared directly ("Invalid type '' for conditional"). Many everyday actions are like this (`getBatteryLevel`, `getDeviceDetail`, `getCurrentWeather`, …; check with `--action=`). Coerce on the left side: `if level.number < 20` (an aggrandizement, no extra action) or wrap at creation: `const level = number(getBatteryLevel())` (one extra action). Container readers return a generic variable at runtime: `getValue getFirstItem getLastItem getListItem getRandomItem base64Decode downloadURL`. Compare `result.text` or `"{result}"`.
 - `contains` works on text and lists, not dictionary keys (use `getValue` + `if !v`).
@@ -88,7 +138,7 @@ To get the exact plist of an action Cherri lacks, or to check what Shortcuts its
 - `menu "Prompt" { item "🌡 Label": … }`: labels can contain variables and emoji. `chooseFromList(list, "Prompt", selectMultiple)`.
 - `list("a", "b")` is immutable (no `+=`). Use `@arr: array` + `@arr += x` to build a list, or the v27 `addListItem/prependListItem/insertListItem(@list, item[, index])`.
 - Indexes are 1-based (`getListItem(@l, 1)`; `repeat` index starts at 1).
-- **Compiler bug:** `for x in list("a", "b") { }` (an action call as the iterable) panics. Assign it first: `const l = list(…)` then `for x in l`.
+- **Compiler bug (main and v2.4.0):** `for x in list("a", "b") { }` (an action call as the iterable) panics. Assign it first: `const l = list(…)` then `for x in l`.
 
 **Functions**
 - `function f(text a, number b = 2, text ?c): text { … output("{…}") }`. Arguments are mutable variables inside: `@a`. Outer variables are not visible (compile error).
@@ -106,12 +156,14 @@ To get the exact plist of an action Cherri lacks, or to check what Shortcuts its
 
 **Automations (`#trigger`, iOS 27+)**
 - Embedded in the Shortcut; the user must enable each automation after import (Notify/confirmation settings are not stored). Several `#trigger` lines OR together.
-- Supported: `wifi joined|disconnected|both`, `bluetooth|display|charger|keyboard|carplay connect|disconnect|both`, `stageManager|airplaneMode|lowPowerMode on|off|both`, `screenshot photos, files, clipboard`, `battery 30` / `battery >50` / `battery <20`, `duo open|closed|either`.
+- Supported in main (the playground supports fewer, see Playground compatibility): `wifi joined|disconnected|both`, `bluetooth|display|charger|keyboard|carplay connect|disconnect|both`, `stageManager|airplaneMode|lowPowerMode on|off|both`, `screenshot photos, files, clipboard`, `battery 30` / `battery >50` / `battery <20`, `duo open|closed|either`.
 - Not supported in Cherri (set up in the app): time of day, alarm, sleep, arrive/leave, email, message, transaction, NFC, app open/close, Focus, workout, sound recognition, notification (new in 27).
 
 **Raw actions and definitions**
 - `rawAction("is.workflow.actions.x", {"Key": "value", "Var": "${@var}"})`; `"${@v}"` passes a variable as a whole value (for parameters that accept only a variable), `"text {@v}"` is interpolated text. Output can be captured: `const r = rawAction(…)`.
 - Reusable: `action 'identifier' name(type arg: 'PlistKey', …): outType { "FixedKey": value }`. Use `enum` for fixed values, `#Enum` for quantity units. App intents: `app Name 'bundle.id' { 'IntentName' }` then `action #Name.IntentName name(…)`.
+- **Compiler bug (main and v2.4.0):** the line right after an `action` definition without a `{ }` body is silently dropped (verified: an `alert` after it vanished from the plist). Always leave a blank line after an action definition.
+- **Suspected compiler bug (main and v2.4.0):** `DNDOn()`, `DNDOff()` and `toggleDND()` write `FocusModes` as a Dictionary parameter value, while `setFocusMode()`/`toggleFocusMode()` (Go-defined) write the plain `{DisplayString, Identifier}` dictionary Shortcuts uses. Prefer `setFocusMode("Do Not Disturb")` and `toggleFocusMode()`; test `DNDOff()` on the device before relying on it.
 
 ## Runtime gotchas (Shortcuts behavior)
 
@@ -178,22 +230,24 @@ To use one: get its plist by `--import` of a one-action Shortcut the user builds
 - `is.workflow.actions.health.quantity.log`: WFQuantitySampleType, WFQuantitySampleQuantity, WFQuantitySampleDate; `health.workout.log`: WFWorkoutReadableActivityType, WFWorkoutDate, WFWorkoutDuration, WFWorkoutCaloriesQuantity, WFWorkoutDistanceQuantity
 - `filter.reminders`, `filter.calendarevents`, `filter.photos`, `filter.health.quantity`: content filters (`WFContentItemFilter`, sort/limit keys like the `filterNotes` definition). Build these in the app and import; the filter structure is not hand-writable reliably.
 
-When a definition is confirmed, consider adding it to `actions/<category>.cherri` with a test (see `CLAUDE.md` "Action definitions"), so it becomes standard.
+For the playground, put the confirmed `action` definition at the top of the Shortcut's own file (followed by a blank line), never a captured `rawAction`. When a definition is confirmed, also consider adding it to `actions/<category>.cherri` with a test (see `CLAUDE.md` "Action definitions"), so it becomes standard.
 
 ## Docs that are out of date (cherrilang.org vs this compiler)
 
+The site mostly documents the v2.4.0 release, which is what the playground runs, so where it differs from main it is often right for the playground (triggers, `{@i}`). Main differs in:
+
 - Loop variables: docs show `"{@i}"`; the compiler requires `"{i}"`.
 - Automations: docs say `#trigger charging`; the compiler uses `charger`, and also has keyboard, carplay, airplaneMode, lowPowerMode, duo and `battery >N`/`<N`.
-- Features the docs mark "Future release" are implemented: action calls in expressions, compound assignment with variables/expressions/calls, expressions as arguments, app intents, `formRequest` file fields.
+- Features the docs mark "Future release" are implemented in main (not on the playground): action calls in expressions, compound assignment with variables/expressions/calls, expressions as arguments, app intents, `formRequest` file fields.
 
 ## Template
+
+Playground-safe (checked with `playground-check.sh`: both compilers, identical plists):
 
 ```ruby
 #define name My Shortcut
 #define color blue
 #define glyph lightningBolt
-#define noinput stopwith "Nothing to do"
-#define version 27
 
 #include 'actions/device'
 
@@ -202,7 +256,8 @@ comment('What this does, who to contact')
 const level = getBatteryLevel()
 const charging = isCharging()
 
-const summary = if level.number < 20 && charging == false {
+// <= instead of < because this condition is joined with &&
+const summary = if level.number <= 19 && charging == false {
     text("🔋 {level}% – plug in")
 } else {
     text("🔋 {level}%")
@@ -211,4 +266,51 @@ const summary = if level.number < 20 && charging == false {
 mustOutput("{summary}", "{summary}")
 ```
 
-Before handing a Shortcut to the user: compiled with `-d` without warnings you cannot explain, plist dump reviewed, minimum version matches the phone, every action that needs the user's data or a permission is noted for them, and signing/delivery path stated.
+A fuller example, also playground-safe (network JSON, persistent storage, menu, nested conditions). The only diff lines are the harmless menu format:
+
+```ruby
+#define name Pogoda Licznik
+#define color teal
+#define glyph lightningBolt
+
+#include 'actions/web'
+#include 'actions/storage'
+#include 'actions/device'
+#include 'actions/math'
+
+// Weather from Open-Meteo and a run counter kept in Shortcut storage (iOS 27)
+const url = "https://api.open-meteo.com/v1/forecast?latitude=52.23&longitude=21.01&current=temperature_2m"
+const resp = downloadURL(url)
+const json = getDictionary(resp)
+const current = getValue(json, "current")
+const cur = getDictionary(current)
+const tempRaw = getValue(cur, "temperature_2m")
+const temp = number(tempRaw)
+const rounded = round(temp)
+
+const prev = getStoredValue("runs")
+@count: number
+const prevNumber = number(prev)
+@count = prevNumber
+@count += 1
+storeValue("runs", "{@count}")
+
+const choice = menu "Co pokazać?" {
+    item "🌡 Temperatura":
+        text("{rounded}°C")
+    item "🔁 Licznik":
+        text("Uruchomień: {@count}")
+}
+
+if temp <= 0 {
+    vibrate()
+} else {
+    if @count >= 100 {
+        vibrate()
+    }
+}
+
+mustOutput("{choice}", "{choice}")
+```
+
+Before handing a Shortcut to the user: `playground-check.sh` passes with only harmless diff lines, no warnings you cannot explain, plist dump reviewed, no action from the v2.4.0 missing list, every action that needs the user's data or a permission is noted for them, and signing/delivery path stated.
