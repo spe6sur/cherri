@@ -87,6 +87,8 @@ Established by compiling probes with the v2.4.0 binary, diffing against main, an
 
 **Resolved: "Illegal character" at (1:1) in the app is the app's editor state, not the code.** The combined test failed twice with `Illegal character 'T' (1:1)` and `'B' (1:1)` (first letters of the header comments of `actions/text` and `actions/basic`; the second time the editor showed the code without syntax colouring). Every code cause was ruled out on the device (each include, `device`+`text`, all four includes, a 261-line / 9.5 KB file, `//` comments, 🎉/⚠️, `'{}'`, loops), and the same file, `shortcuts/cherri-patterns-full.cherri`, compiled and passed 11/11 when pasted into a new project. When the app shows that error for code that compiles with `playground-check.sh`, tell the user to paste it into a new, empty project; do not change the code.
 
+**The app keeps compiler state between compiles (seen on the device, 2026-11-30).** A file with one `action` definition failed in the app with "Duplicate declaration of action 'deviceDetailByName()'" while it compiles here: v2.4.0's reset (the test suite's `resetParser`, which the app evidently mirrors) clears `pasteables` and `functions` but not the `actions` map or enumerations, and the app compiles more than once per session (Compile, Export). **So in code for the app do not declare `action`s or `enum`s**; `copy`/`paste` is safe. Without a custom action there is no way to call an action with a value v2.4.0's enum lacks (a captured `rawAction` is miscompiled): use a global's property instead, e.g. `const locked = number(Device['Is Locked'])` for "Device Is Locked" (property name validated by main, runtime untested).
+
 **Compile errors or panics that only happen in v2.4.0**
 - An action call as an argument (`uppercase(text("x"))`) panics; as an expression operand (`count(@l) + 1`) it errors; an expression as an argument (`number(@b + 1)`) errors. Assign to a `const` first, then pass the const.
 - Bare variables in dictionary or array literals are JSON errors. Write `"{@x}"` / `"{c}"` (the value becomes text).
@@ -256,7 +258,7 @@ To use one: get its plist by `--import` of a one-action Shortcut the user builds
 - `is.workflow.actions.health.quantity.log`: WFQuantitySampleType, WFQuantitySampleQuantity, WFQuantitySampleDate; `health.workout.log`: WFWorkoutReadableActivityType, WFWorkoutDate, WFWorkoutDuration, WFWorkoutCaloriesQuantity, WFWorkoutDistanceQuantity
 - `filter.reminders`, `filter.calendarevents`, `filter.photos`, `filter.health.quantity`: content filters (`WFContentItemFilter`, sort/limit keys like the `filterNotes` definition). Build these in the app and import; the filter structure is not hand-writable reliably.
 
-For the playground, put the confirmed `action` definition at the top of the Shortcut's own file (followed by a blank line), never a captured `rawAction`. When a definition is confirmed, also consider adding it to `actions/<category>.cherri` with a test (see `CLAUDE.md` "Action definitions"), so it becomes standard.
+For the playground, put the confirmed `action` definition at the top of the Shortcut's own file (followed by a blank line), never a captured `rawAction`. In the Cherri Shortcuts app a definition fails on the second compile of a session, so there use an uncaptured `rawAction` or wait for the app to update its compiler. When a definition is confirmed, also consider adding it to `actions/<category>.cherri` with a test (see `CLAUDE.md` "Action definitions"), so it becomes standard.
 
 ## Docs that are out of date (cherrilang.org vs this compiler)
 
