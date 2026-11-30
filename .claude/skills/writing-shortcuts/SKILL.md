@@ -169,7 +169,7 @@ Established by compiling probes with the v2.4.0 binary, diffing against main, an
 **Functions**
 - `function f(text a, number b = 2, text ?c): text { … output("{…}") }`. Arguments are mutable variables inside: `@a`. Outer variables are not visible (compile error).
 - Cost model (measured from compiled plists): using any function adds a dispatch header of ~20 actions at the top of the Shortcut, plus ~4 per function, ~5 per argument (read, default, coerce, two Set Variables) and the body. One function with one argument cost 31 actions; two functions with three arguments in total cost 45. Each call is Dictionary + Run Shortcut (this Shortcut started again as a new instance, so slower than inline actions) + a Text coercion when assigned.
-- Prefer inline code or `copy name { … }` / `paste name` (pure source pasting, zero overhead) for small reuse. Use functions for big repeated blocks or recursion.
+- Prefer inline code or `copy name { … }` / `paste name` (pure source pasting, zero overhead) for small reuse. `paste` must start at column 1, even inside an `if` or a menu item: an indented `paste` is "Illegal character 'p'" (main and v2.4.0, verified). Inside a `copy` block use `@variables`, not `const`, when it is pasted more than once (a const cannot be defined twice). Use functions for big repeated blocks or recursion.
 - `#include 'stdfunc'` gives `runJS(script)` and `chooseFromVCard(items, prompt)`; both are functions, so they pull in the header.
 - The first `comment('…')` is hoisted above the function header (use it for contact/instructions).
 
