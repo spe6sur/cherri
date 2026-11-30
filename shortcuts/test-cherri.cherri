@@ -29,7 +29,9 @@ if ShortcutInput {
     output("copy: {@input}")
 }
 
-function double(number n): number {
+// No output type: a typed output adds a Number action that stops the whole Shortcut
+// when the call returns anything else, which hides what came back.
+function double(number n) {
     const doubled = @n * 2
     output("{doubled}")
 }
