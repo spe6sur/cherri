@@ -1,11 +1,7 @@
-/*
-Cherri Patterns: runs on the iPhone every workaround the writing-shortcuts skill
-uses for the Cherri Shortcuts app's v2.4.0 compiler, so they are proven on the
-device and not only in the compiled plist. No functions, no network, nothing
-left behind: the stored test values are deleted again.
-
-The report is shown at the end and copied to the clipboard.
-*/
+// Cherri Patterns: runs on the iPhone every workaround the writing-shortcuts skill uses for
+// the Cherri Shortcuts app's v2.4.0 compiler, so they are proven on the device and not only
+// in the compiled plist. No functions, no network, nothing left behind: the stored test
+// values are deleted again. The report is shown at the end and copied to the clipboard.
 
 #define name Cherri Patterns
 #define color blue
