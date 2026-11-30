@@ -4,6 +4,9 @@ compiler (v2.4.0) writes differently from current Cherri.
 
 Keep the name "Test Cherri": test 2 runs this Shortcut by name.
 The report is shown at the end and copied to the clipboard.
+
+Empty text still counts as "has any value" in Shortcuts, so every
+check below counts characters instead.
 */
 
 #define name Test Cherri
@@ -16,15 +19,13 @@ The report is shown at the end and copied to the clipboard.
 #include 'actions/settings'
 #include 'actions/sharing'
 
-// Test 2 calls this Shortcut with "ping" and expects "pong" back.
-@input = "{ShortcutInput}"
-if @input == "ping" {
-    output("pong")
-}
-
-// Run by hand the input is empty. Any other input means a function call the header did not
-// recognise: stop here instead of running the tests again, which would loop forever.
-if @input {
+// Run by hand there is no input. Test 2 sends "ping" and expects "pong". Any other input is a
+// function call the header did not recognise: stop instead of running the tests again forever.
+if ShortcutInput {
+    @input = "{ShortcutInput}"
+    if @input == "ping" {
+        output("pong")
+    }
     output("copy: {@input}")
 }
 
@@ -71,7 +72,8 @@ if @runResult == "pong" {
 // 3–5. App intent actions, written without AppIntentDescriptor
 const orientation = getOrientation()
 @orientationText = "{orientation}"
-if @orientationText {
+const orientationLength = count(@orientationText, "Characters")
+if orientationLength > 0 {
     @report += "✅ 3. Orientation (Shortcuts intent): {@orientationText}\n"
 } else {
     @report += "❌ 3. Orientation (Shortcuts intent): no result\n"
@@ -79,12 +81,12 @@ if @orientationText {
 
 const alarms = getAlarms()
 const alarmCount = count(alarms)
-@report += "✅ 4. Alarms (Clock intent): {alarmCount}\n"
+@report += "✅ 4. Alarms (Clock intent) ran: {alarmCount} alarms\n"
 
 const found = searchShortcuts("Test Cherri")
-@foundText = "{found}"
-if @foundText {
-    @report += "✅ 5. Search Shortcuts (Shortcuts intent): found\n"
+const foundCount = count(found)
+if foundCount > 0 {
+    @report += "✅ 5. Search Shortcuts (Shortcuts intent): {foundCount} found\n"
 } else {
     @report += "❌ 5. Search Shortcuts (Shortcuts intent): nothing found\n"
 }
@@ -96,7 +98,8 @@ menu "Also test Do Not Disturb? It turns on and off for a few seconds." {
         wait(2)
         const focusAfterOn = getFocusMode()
         @focusOn = "{focusAfterOn}"
-        if @focusOn {
+        const focusOnLength = count(@focusOn, "Characters")
+        if focusOnLength > 0 {
             @report += "✅ 6a. DNDOn turned the Focus on: {@focusOn}\n"
         } else {
             @report += "❌ 6a. DNDOn did not turn the Focus on\n"
@@ -106,7 +109,8 @@ menu "Also test Do Not Disturb? It turns on and off for a few seconds." {
         wait(2)
         const focusAfterOff = getFocusMode()
         @focusOff = "{focusAfterOff}"
-        if @focusOff {
+        const focusOffLength = count(@focusOff, "Characters")
+        if focusOffLength > 0 {
             @report += "❌ 6b. DNDOff did not turn the Focus off ({@focusOff})\n"
         } else {
             @report += "✅ 6b. DNDOff turned the Focus off\n"
@@ -118,7 +122,8 @@ menu "Also test Do Not Disturb? It turns on and off for a few seconds." {
         wait(2)
         const focusAfterToggle = getFocusMode()
         @focusToggle = "{focusAfterToggle}"
-        if @focusToggle {
+        const focusToggleLength = count(@focusToggle, "Characters")
+        if focusToggleLength > 0 {
             @report += "✅ 6c. toggleFocusMode turned the Focus on: {@focusToggle}\n"
         } else {
             @report += "❌ 6c. toggleFocusMode did not turn the Focus on\n"
@@ -128,7 +133,8 @@ menu "Also test Do Not Disturb? It turns on and off for a few seconds." {
         wait(2)
         const focusAfterSet = getFocusMode()
         @focusSet = "{focusAfterSet}"
-        if @focusSet {
+        const focusSetLength = count(@focusSet, "Characters")
+        if focusSetLength > 0 {
             @report += "❌ 6d. setFocusMode did not turn the Focus off ({@focusSet}): turn Do Not Disturb off by hand\n"
         } else {
             @report += "✅ 6d. setFocusMode turned the Focus off\n"
