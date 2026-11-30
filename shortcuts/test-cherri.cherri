@@ -1,0 +1,119 @@
+/*
+Test Cherri: checks on the iPhone what the Cherri Shortcuts app's
+compiler (v2.4.0) writes differently from current Cherri.
+
+Keep the name "Test Cherri": test 2 runs this Shortcut by name.
+The report is shown at the end and copied to the clipboard.
+*/
+
+#define name Test Cherri
+#define color green
+#define glyph stethoscope
+
+#include 'actions/shortcuts'
+#include 'actions/device'
+#include 'actions/calendar'
+#include 'actions/settings'
+#include 'actions/sharing'
+
+// Test 2 calls this Shortcut with "ping" and expects "pong" back.
+@input = "{ShortcutInput}"
+if @input == "ping" {
+    output("pong")
+}
+
+function double(number n): number {
+    const doubled = @n * 2
+    output("{doubled}")
+}
+
+@report = "Test Cherri (kompilator aplikacji)\n"
+
+// 1. Functions: the dispatch header and Run Shortcut on itself
+const fromFunction = double(21)
+@functionResult = "{fromFunction}"
+if @functionResult == "42" {
+    @report += "✅ 1. Funkcje: 21 × 2 = 42\n"
+} else {
+    @report += "❌ 1. Funkcje: wynik '{@functionResult}', oczekiwano 42\n"
+}
+
+// 2. run() by name, written without the WFWorkflow reference
+const ping = text("ping")
+const pong = run("Test Cherri", ping)
+@runResult = "{pong}"
+if @runResult == "pong" {
+    @report += "✅ 2. Uruchomienie skrótu po nazwie\n"
+} else {
+    @report += "❌ 2. Uruchomienie skrótu po nazwie: wynik '{@runResult}'\n"
+}
+
+// 3–5. App intent actions, written without AppIntentDescriptor
+const orientation = getOrientation()
+@orientationText = "{orientation}"
+if @orientationText {
+    @report += "✅ 3. Orientacja (intencja Skrótów): {@orientationText}\n"
+} else {
+    @report += "❌ 3. Orientacja (intencja Skrótów): brak wyniku\n"
+}
+
+const alarms = getAlarms()
+const alarmCount = count(alarms)
+@report += "✅ 4. Alarmy (intencja Zegara): {alarmCount}\n"
+
+const found = searchShortcuts("Test Cherri")
+@foundText = "{found}"
+if @foundText {
+    @report += "✅ 5. Szukanie skrótów (intencja Skrótów): znaleziono\n"
+} else {
+    @report += "❌ 5. Szukanie skrótów (intencja Skrótów): nic nie znaleziono\n"
+}
+
+// 6. Optional: Do Not Disturb, which changes the Focus for a few seconds
+menu "Sprawdzić też tryb Nie przeszkadzać? Włączy się i wyłączy na kilka sekund." {
+    item "Tak, sprawdź":
+        DNDOn()
+        wait(2)
+        const focusAfterOn = getFocusMode()
+        @focusOn = "{focusAfterOn}"
+        if @focusOn {
+            @report += "✅ 6a. DNDOn włączył tryb: {@focusOn}\n"
+        } else {
+            @report += "❌ 6a. DNDOn nie włączył trybu\n"
+        }
+
+        DNDOff()
+        wait(2)
+        const focusAfterOff = getFocusMode()
+        @focusOff = "{focusAfterOff}"
+        if @focusOff {
+            @report += "❌ 6b. DNDOff nie wyłączył trybu ({@focusOff})\n"
+        } else {
+            @report += "✅ 6b. DNDOff wyłączył tryb\n"
+        }
+
+        setFocusMode()
+        wait(2)
+        const focusAfterSet = getFocusMode()
+        @focusSet = "{focusAfterSet}"
+        if @focusSet {
+            @report += "✅ 6c. setFocusMode włączył tryb: {@focusSet}\n"
+        } else {
+            @report += "❌ 6c. setFocusMode nie włączył trybu\n"
+        }
+
+        toggleFocusMode()
+        wait(2)
+        const focusAfterToggle = getFocusMode()
+        @focusToggle = "{focusAfterToggle}"
+        if @focusToggle {
+            @report += "❌ 6d. toggleFocusMode nie wyłączył trybu: wyłącz Nie przeszkadzać ręcznie\n"
+        } else {
+            @report += "✅ 6d. toggleFocusMode wyłączył tryb\n"
+        }
+    item "Pomiń":
+        @report += "⏭ 6. Tryb Nie przeszkadzać pominięty\n"
+}
+
+setClipboard(@report)
+show("{@report}\n(Raport skopiowany do schowka)")
