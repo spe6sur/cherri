@@ -22,12 +22,32 @@ if @input == "ping" {
     output("pong")
 }
 
+// Run by hand the input is empty. Any other input means a function call the header did not
+// recognise: stop here instead of running the tests again, which would loop forever.
+if @input {
+    output("kopia: {@input}")
+}
+
 function double(number n): number {
     const doubled = @n * 2
     output("{doubled}")
 }
 
 @report = "Test Cherri (kompilator aplikacji)\n"
+
+// 0. The function header recognises a call by comparing the input's type with the type of an
+// empty dictionary. v2.4.0 writes that empty dictionary differently from Shortcuts.
+const emptyDict = {}
+const emptyType = typeOf(emptyDict)
+const fullDict = {"a": "1"}
+const fullType = typeOf(fullDict)
+@emptyTypeText = "{emptyType}"
+@fullTypeText = "{fullType}"
+if @emptyTypeText == @fullTypeText {
+    @report += "✅ 0. Typ pustego słownika: {@emptyTypeText}\n"
+} else {
+    @report += "❌ 0. Typ pustego słownika: '{@emptyTypeText}', pełnego: '{@fullTypeText}'\n"
+}
 
 // 1. Functions: the dispatch header and Run Shortcut on itself
 const fromFunction = double(21)
