@@ -1,18 +1,15 @@
-// Cherri Patterns: runs on the iPhone every workaround the writing-shortcuts skill uses for
-// the Cherri Shortcuts app's v2.4.0 compiler, so they are proven on the device and not only
-// in the compiled plist. No functions, no network, nothing left behind: the stored test
-// values are deleted again. The report is shown at the end and copied to the clipboard.
+// Cherri Patterns A: part of the device test of the workarounds the writing-shortcuts skill uses
+// for the Cherri Shortcuts app's v2.4.0 compiler (tests 1-8 and 10). Same includes as the
+// Test Cherri file that compiled in the app. Report shown at the end and copied.
 
-#define name Cherri Patterns
+#define name Cherri Patterns A
 #define color blue
 #define glyph stethoscope
 
 #include 'actions/device'
-#include 'actions/text'
-#include 'actions/storage'
 #include 'actions/sharing'
 
-@report = "Cherri Patterns (app compiler)\n"
+@report = "Cherri Patterns A (app compiler)\n"
 @fails: number
 
 // 1. Empty dictionary parsed from text, then filled with setValue
@@ -141,18 +138,6 @@ if level.number >= 0 {
     @fails += 1
 }
 
-// 9. splitText and joinText with an explicit separator and glue
-@parts = splitText("a,b,c", ",")
-const partCount = count(@parts)
-const glued = joinText(@parts, "-")
-@gluedText = "{glued}"
-if partCount == 3 && @gluedText == "a-b-c" {
-    @report += "✅ 9. splitText / joinText with separator\n"
-} else {
-    @report += "❌ 9. splitText / joinText: {partCount} parts, '{@gluedText}'\n"
-    @fails += 1
-}
-
 // 10. Array built with += (variable and literal), read by index; contains via text
 @items: array
 @firstItem = "x"
@@ -170,30 +155,8 @@ if @itemOneText == "x" && @itemTwoText == "y" && @lettersText contains "b" {
     @fails += 1
 }
 
-// 11. Storage round trip, a stored number made typed, and deleting it again
-storeValue("cherri_patterns_text", "stored")
-const storedText = getStoredValue("cherri_patterns_text")
-@storedTextValue = "{storedText}"
-storeValue("cherri_patterns_number", "41")
-const storedNumber = getStoredValue("cherri_patterns_number")
-@counter: number
-const storedAsNumber = number(storedNumber)
-@counter = storedAsNumber
-@counter += 1
-deleteStoredValue("cherri_patterns_text")
-deleteStoredValue("cherri_patterns_number")
-const deletedText = getStoredValue("cherri_patterns_text")
-@deletedValue = "{deletedText}"
-const deletedLength = count(@deletedValue, "Characters")
-if @storedTextValue == "stored" && @counter == 42 && deletedLength == 0 {
-    @report += "✅ 11. storeValue / getStoredValue / deleteStoredValue, typed counter\n"
-} else {
-    @report += "❌ 11. Storage: text '{@storedTextValue}', counter {@counter}, after delete '{@deletedValue}'\n"
-    @fails += 1
-}
-
 if @fails == 0 {
-    @report += "🎉 All 11 passed\n"
+    @report += "🎉 All 9 passed\n"
 } else {
     @report += "⚠️ {@fails} failed\n"
 }
