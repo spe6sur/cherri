@@ -3,7 +3,7 @@
 // - Latarka włączona przez ten skrót: każde uruchomienie najpierw ją wyłącza i nic więcej nie robi.
 // - Telefon zablokowany, ekranem w dół: nagrywanie dźwięku.
 // - Telefon zablokowany, inne ułożenie: latarka (22:00-5:59 na 10%, w dzień na 100%).
-// - Telefon odblokowany: miejsce na akcję otwierającą Spotlight (blok komentarza do podmiany).
+// - Telefon odblokowany: Spotlight (akcja "Open Search").
 //
 // Skróty nie odczytują stanu latarki, więc skrót pamięta tylko latarkę, którą sam włączył.
 // Latarka włączona inaczej (np. z Centrum sterowania) nie jest tu widoczna.
@@ -59,6 +59,8 @@ if locked == 1 {
         storeValue("latarka", "1")
     }
 } else {
-    // 3. Telefon odblokowany: Spotlight. Ten blok komentarza widać w edytorze Skrótów.
-    comment('TU WSTAW AKCJĘ OTWIERAJĄCĄ SPOTLIGHT. Usuń ten komentarz i w jego miejsce dodaj w edytorze Skrótów akcję, która otwiera Spotlight.')
+    // 3. Telefon odblokowany: "Open Search", czyli Spotlight (identyfikator odczytany z iCloud).
+    // Bez AppIntentDescriptor, jak inne intencje, które działają z kompilatora w aplikacji;
+    // "ShowWhenRun": true to wartość domyślna, a rawAction w aplikacji potrzebuje choć jednego parametru.
+    rawAction("com.apple.Spotlight.SearchSpotlightIntent", {"ShowWhenRun": true})
 }
