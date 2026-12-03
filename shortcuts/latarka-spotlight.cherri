@@ -1,0 +1,64 @@
+// Latarka i Spotlight (iPhone 17 Pro, przycisk Czynności)
+//
+// - Latarka włączona przez ten skrót: każde uruchomienie najpierw ją wyłącza i nic więcej nie robi.
+// - Telefon zablokowany, ekranem w dół: nagrywanie dźwięku.
+// - Telefon zablokowany, inne ułożenie: latarka (22:00-5:59 na 10%, w dzień na 100%).
+// - Telefon odblokowany: miejsce na akcję otwierającą Spotlight (blok komentarza do podmiany).
+//
+// Skróty nie odczytują stanu latarki, więc skrót pamięta tylko latarkę, którą sam włączył.
+// Latarka włączona inaczej (np. z Centrum sterowania) nie jest tu widoczna.
+
+#define name Latarka i Spotlight
+#define color yellow
+#define glyph lightbulb
+#define mac false
+#define version 27
+
+#include 'actions/calendar'
+#include 'actions/device'
+#include 'actions/documents'
+#include 'actions/media'
+#include 'actions/storage'
+
+// 1. Latarka włączona przez ten skrót: wyłącz ją i zakończ.
+const flashState = getStoredValue("latarka")
+@flashText = "{flashState}"
+if @flashText == "1" {
+    flashlightOff()
+    storeValue("latarka", "0")
+    stop()
+}
+
+// 2. Zablokowany czy odblokowany. Właściwość "Is Locked" zmiennej Device działa na telefonie
+// i nie wymaga definicji akcji (te psują się w aplikacji przy kolejnej kompilacji).
+const locked = number(Device['Is Locked'])
+
+if locked == 1 {
+    const orientation = getOrientation()
+    @orientationText = "{orientation}"
+
+    if @orientationText == "Face Down" {
+        // Ekranem w dół: nagrywanie dźwięku, start potwierdzony 3 wibracjami.
+        repeat buzz for 3 {
+            vibrate()
+        }
+        const recording = recordAudio(nil, "Immediately")
+        const stamp = formatDate(CurrentDate, "Custom", "yyyy-MM-dd HH.mm.ss")
+        saveFile("Nagrania/Nagranie {stamp}.m4a", recording)
+        showNotification("Nagranie zapisane w Pliki > Skróty > Nagrania.", "Dyktafon")
+    } else {
+        // Każde inne ułożenie: latarka. "<= 5" zamiast "< 6", bo kompilator w aplikacji
+        // gubi warunek "<" połączony z "||".
+        const hourText = formatDate(CurrentDate, "Custom", "HH")
+        const hour = number(hourText)
+        if hour >= 22 || hour <= 5 {
+            flashlightOn(0.1)
+        } else {
+            flashlightOn(1.0)
+        }
+        storeValue("latarka", "1")
+    }
+} else {
+    // 3. Telefon odblokowany: Spotlight. Ten blok komentarza widać w edytorze Skrótów.
+    comment('TU WSTAW AKCJĘ OTWIERAJĄCĄ SPOTLIGHT. Usuń ten komentarz i w jego miejsce dodaj w edytorze Skrótów akcję, która otwiera Spotlight.')
+}
