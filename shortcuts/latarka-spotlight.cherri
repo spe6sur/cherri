@@ -1,7 +1,7 @@
 // Latarka i Spotlight (iPhone 17 Pro, przycisk Czynności)
 //
 // - Latarka włączona przez ten skrót: każde uruchomienie najpierw ją wyłącza i nic więcej nie robi.
-// - Telefon zablokowany, ekranem w dół: nagrywanie dźwięku.
+// - Telefon zablokowany, ekranem w dół: nagrywanie dźwięku, w nazwie pliku data, ulica i miasto.
 // - Telefon zablokowany, inne ułożenie: latarka (22:00-5:59 na 10%, w dzień na 100%).
 // - Telefon odblokowany: Spotlight (akcja "Open Search").
 //
@@ -17,8 +17,10 @@
 #include 'actions/calendar'
 #include 'actions/device'
 #include 'actions/documents'
+#include 'actions/location'
 #include 'actions/media'
 #include 'actions/storage'
+#include 'actions/text'
 
 // 1. Latarka włączona przez ten skrót: wyłącz ją i zakończ.
 const flashState = getStoredValue("latarka")
@@ -44,8 +46,36 @@ if locked == 1 {
         }
         const recording = recordAudio(nil, "Immediately")
         const stamp = formatDate(CurrentDate, "Custom", "yyyy-MM-dd HH.mm.ss")
-        saveFile("Nagrania/Nagranie {stamp}.m4a", recording)
-        showNotification("Nagranie zapisane w Pliki > Skróty > Nagrania.", "Dyktafon")
+        // Najpierw zapis z samą datą. Gdy lokalizacji nie da się ustalić (brak zgody, brak
+        // zasięgu), skrót zatrzyma się z błędem, ale nagranie już będzie w Plikach.
+        const savedFile = saveFile("Nagrania/Nagranie {stamp}.m4a", recording)
+
+        // Potem ulica i miasto z bieżącej lokalizacji, dopisane do nazwy pliku.
+        const here = getCurrentLocation()
+        const street = getLocationDetail(here, "Street")
+        const city = getLocationDetail(here, "City")
+        @streetText = "{street}"
+        @cityText = "{city}"
+        @place = "{@streetText}, {@cityText}"
+        const streetLength = count(@streetText, "Characters")
+        if streetLength == 0 {
+            @place = "{@cityText}"
+        }
+        const cityLength = count(@cityText, "Characters")
+        if cityLength == 0 {
+            @place = "{@streetText}"
+        }
+
+        const placeLength = count(@place, "Characters")
+        if placeLength > 0 {
+            // "/" w adresie (np. "Długa 5/7") utworzyłby podfolder, więc zamień go na "-".
+            const safePlace = replaceText("/", "-", @place)
+            // Pełna nazwa z ".m4a", żeby plik na pewno zachował rozszerzenie.
+            rename(savedFile, "Nagranie {stamp} - {safePlace}.m4a")
+            showNotification("Nagranie zapisane w Pliki > Skróty > Nagrania ({safePlace}).", "Dyktafon")
+        } else {
+            showNotification("Nagranie zapisane w Pliki > Skróty > Nagrania (bez lokalizacji).", "Dyktafon")
+        }
     } else {
         // Każde inne ułożenie: latarka. "<= 5" zamiast "< 6", bo kompilator w aplikacji
         // gubi warunek "<" połączony z "||".
